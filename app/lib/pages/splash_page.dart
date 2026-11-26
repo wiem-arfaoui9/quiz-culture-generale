@@ -42,26 +42,25 @@ class _SplashPageState extends State<SplashPage> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     return Scaffold(
-      backgroundColor: c.stage,
-      body: SafeArea(
+      backgroundColor: Palette.night,
+      body: AppBackground(
+        child: SafeArea(
         child: Center(
           child: Padding(
             padding: const EdgeInsets.all(32),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              const BrandMark(size: 84, onDark: true),
-              const SizedBox(height: 20),
-              const Text('QuizMaster',
-                  style: TextStyle(color: Colors.white, fontSize: 34, fontWeight: FontWeight.w800, letterSpacing: -1)),
-              const SizedBox(height: 6),
-              Text('Teste ta culture générale', style: TextStyle(color: Colors.white.withAlpha(190), fontSize: 15)),
+              const BrandMark(size: 96),
+              const SizedBox(height: 22),
+              const Wordmark(size: 34, showMark: false),
+              const SizedBox(height: 8),
+              Text('Teste ta culture générale', style: TextStyle(color: context.colors.muted, fontSize: 15)),
               const SizedBox(height: 40),
               if (!_offline)
                 const SizedBox(
                   width: 28,
                   height: 28,
-                  child: CircularProgressIndicator(strokeWidth: 3, color: Palette.mimosa),
+                  child: CircularProgressIndicator(strokeWidth: 3, color: Palette.gold),
                 )
               else ...[
                 Text(
@@ -70,11 +69,8 @@ class _SplashPageState extends State<SplashPage> {
                   style: TextStyle(color: Colors.white.withAlpha(220)),
                 ),
                 const SizedBox(height: 16),
-                FilledButton(
-                  style: FilledButton.styleFrom(backgroundColor: Palette.mimosa, foregroundColor: Palette.ink),
-                  onPressed: _start,
-                  child: const Text('Réessayer'),
-                ),
+                GradientButton(label: 'Réessayer', icon: Icons.refresh_rounded, gold: true, expand: false, onPressed: _start),
+                const SizedBox(height: 8),
                 TextButton(
                   onPressed: () async {
                     await context.read<Session>().logout();
@@ -87,6 +83,7 @@ class _SplashPageState extends State<SplashPage> {
             ]),
           ),
         ),
+      ),
       ),
     );
   }

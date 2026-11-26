@@ -67,7 +67,11 @@ class _ProfileTabState extends State<ProfileTab> with SessionRefresh<ProfileTab>
             maxWidth: 720,
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Row(children: [
-                Avatar(user.initials, size: 64, highlight: true),
+                Container(
+                  padding: const EdgeInsets.all(3),
+                  decoration: const BoxDecoration(shape: BoxShape.circle, gradient: Palette.goldGradient),
+                  child: Avatar(user.initials, size: 70, highlight: true),
+                ),
                 const SizedBox(width: 16),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -85,21 +89,22 @@ class _ProfileTabState extends State<ProfileTab> with SessionRefresh<ProfileTab>
               ]),
               const SizedBox(height: 24),
               StatRow([
-                Stat('${s.games}', s.games > 1 ? 'parties' : 'partie'),
-                Stat(formatPoints(s.totalPoints), 'points cumulés'),
-                Stat(formatPoints(s.bestScore), 'meilleur score'),
+                Stat('${s.games}', s.games > 1 ? 'parties' : 'partie', icon: Icons.sports_esports_rounded),
+                Stat(formatPoints(s.totalPoints), 'points cumulés', icon: Icons.star_rounded),
+                Stat(formatPoints(s.bestScore), 'meilleur score', icon: Icons.military_tech_rounded),
               ]),
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               StatRow([
-                Stat(s.globalRank == null ? '–' : '${s.globalRank}e', 'au classement'),
-                Stat(s.accuracy == null ? '–' : '${s.accuracy} %', 'de réussite'),
-                Stat(s.playTimeSec == 0 ? '–' : formatDuration(s.playTimeSec), 'de jeu'),
+                Stat(s.globalRank == null ? '–' : '${s.globalRank}e', 'au classement', icon: Icons.emoji_events_rounded),
+                Stat(s.accuracy == null ? '–' : '${s.accuracy} %', 'de réussite',
+                    icon: Icons.signal_cellular_alt_rounded, iconColor: c.success),
+                Stat(s.playTimeSec == 0 ? '–' : formatDuration(s.playTimeSec), 'de jeu', icon: Icons.timer_outlined),
               ]),
               const SizedBox(height: 24),
-              const SectionTitle('Progression'),
+              const SectionTitle('Progression', icon: Icons.trending_up_rounded),
               _ProgressChart(recent: s.recent),
               const SizedBox(height: 24),
-              const SectionTitle('Par catégorie'),
+              const SectionTitle('Par catégorie', icon: Icons.grid_view_rounded),
               if (s.categories.isEmpty)
                 Text('Aucune catégorie pour le moment.', style: TextStyle(color: c.muted))
               else
@@ -117,20 +122,20 @@ class _ProfileTabState extends State<ProfileTab> with SessionRefresh<ProfileTab>
                 padding: const EdgeInsets.symmetric(vertical: 4),
                 child: Column(children: [
                   ListTile(
-                    leading: const Icon(Icons.history_rounded),
+                    leading: const Icon(Icons.history_rounded, color: Palette.gold),
                     title: const Text('Historique des parties'),
                     trailing: const Icon(Icons.chevron_right_rounded),
                     onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const HistoryPage())),
                   ),
                   ListTile(
-                    leading: const Icon(Icons.lock_reset_rounded),
+                    leading: const Icon(Icons.lock_reset_rounded, color: Palette.gold),
                     title: const Text('Changer le mot de passe'),
                     trailing: const Icon(Icons.chevron_right_rounded),
                     onTap: () => showDialog<void>(context: context, builder: (_) => const _PasswordDialog()),
                   ),
                   if (user.isAdmin)
                     ListTile(
-                      leading: const Icon(Icons.admin_panel_settings_outlined),
+                      leading: const Icon(Icons.admin_panel_settings_outlined, color: Palette.gold),
                       title: const Text('Gérer les catégories et les questions'),
                       trailing: const Icon(Icons.chevron_right_rounded),
                       onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdminCategoriesPage())),
@@ -184,8 +189,14 @@ class _ProgressChart extends StatelessWidget {
                       Container(
                         height: (recent[i].points / max * chartHeight).clamp(3.0, chartHeight),
                         decoration: BoxDecoration(
-                          color: i == recent.length - 1 ? c.brand : c.brand.withAlpha(90),
-                          borderRadius: BorderRadius.circular(5),
+                          gradient: i == recent.length - 1
+                              ? Palette.goldGradient
+                              : const LinearGradient(
+                                  begin: Alignment.topCenter,
+                                  end: Alignment.bottomCenter,
+                                  colors: [Color(0xFF8B5CF6), Color(0xFF4F46E5)],
+                                ),
+                          borderRadius: BorderRadius.circular(6),
                         ),
                       ),
                     ]),
@@ -209,7 +220,7 @@ class _CategoryProgress extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 12),
       child: Row(children: [
-        Text(stat.icon, style: const TextStyle(fontSize: 22)),
+        CategoryIcon(stat.icon, size: 40, seed: stat.id),
         const SizedBox(width: 12),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -220,8 +231,8 @@ class _CategoryProgress extends StatelessWidget {
               child: LinearProgressIndicator(
                 value: (stat.accuracy ?? 0) / 100,
                 minHeight: 6,
-                backgroundColor: c.line,
-                color: c.success,
+                backgroundColor: Palette.cardHigh,
+                color: Palette.gold,
               ),
             ),
             const SizedBox(height: 4),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../session.dart';
+import '../theme.dart';
 import '../widgets.dart';
 import 'auth_layout.dart';
 import 'home_shell.dart';
@@ -46,8 +47,8 @@ class _LoginPageState extends State<LoginPage> {
 
   @override
   Widget build(BuildContext context) => AuthLayout(
-        title: 'Connexion',
-        subtitle: 'Reprends là où tu t’es arrêté.',
+        headline: const Tagline(white: ['Quatre réponses.', 'Une seule est juste.'], gold: 'Le chrono tourne.'),
+        subtitle: 'Choisis une catégorie, grimpe les trois niveaux et compare ton score à celui des autres joueurs.',
         form: Form(
           key: _form,
           child: AutofillGroup(
@@ -72,10 +73,10 @@ class _LoginPageState extends State<LoginPage> {
               ),
               if (_error != null) ...[const SizedBox(height: 16), FormMessage(_error!)],
               const SizedBox(height: 22),
-              BusyButton(label: 'Se connecter', busy: _busy, onPressed: _login),
+              BusyButton(label: 'Se connecter', icon: Icons.rocket_launch_rounded, busy: _busy, onPressed: _login),
               const SizedBox(height: 18),
-              Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                const Text('Pas encore de compte ?'),
+              Wrap(alignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                Text('Pas encore de compte ?', style: TextStyle(color: context.colors.muted)),
                 TextButton(
                   onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RegisterPage())),
                   child: const Text('Créer un compte'),

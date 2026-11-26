@@ -102,7 +102,7 @@ class _HistoryPageState extends State<HistoryPage> {
                 padding: const EdgeInsets.all(16),
                 child: Center(
                   child: _loadingMore
-                      ? const CircularProgressIndicator()
+                      ? const CircularProgressIndicator(color: Palette.gold)
                       : Text(plural(_total, 'partie au total', 'parties au total'), style: TextStyle(color: context.colors.muted)),
                 ),
               );
@@ -119,7 +119,11 @@ class _HistoryPageState extends State<HistoryPage> {
         ),
       );
     }
-    return Scaffold(appBar: AppBar(title: const Text('Historique des parties')), body: body);
+    return Scaffold(
+      backgroundColor: Palette.night,
+      appBar: AppBar(title: const Text('Historique des parties')),
+      body: AppBackground(child: body),
+    );
   }
 }
 
@@ -135,20 +139,23 @@ class HistoryTile extends StatelessWidget {
       onTap: onTap,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       child: Row(children: [
-        CategoryIcon(item.category.icon, size: 44),
+        CategoryIcon(item.category.icon, size: 46, seed: item.category.id),
         const SizedBox(width: 12),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(item.category.name, style: context.text.titleMedium, maxLines: 1, overflow: TextOverflow.ellipsis),
+            Text(item.category.name, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5), maxLines: 1, overflow: TextOverflow.ellipsis),
             const SizedBox(height: 2),
-            Text('${item.modeLabel}, ${formatDate(item.playedAt)}', style: TextStyle(color: c.muted, fontSize: 13)),
+            Text('${item.modeLabel}, ${formatDate(item.playedAt)}',
+                style: TextStyle(color: c.muted, fontSize: 13), maxLines: 1, overflow: TextOverflow.ellipsis),
           ]),
         ),
         const SizedBox(width: 8),
         Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          Text('${formatPoints(item.points)} pts', style: TextStyle(fontWeight: FontWeight.w800, fontFeatures: tabular, color: c.ink)),
-          if (item.correct != null && item.total != null)
+          PointsPill(item.points),
+          if (item.correct != null && item.total != null) ...[
+            const SizedBox(height: 4),
             Text('${item.correct}/${item.total} justes', style: TextStyle(color: c.muted, fontSize: 12, fontFeatures: tabular)),
+          ],
         ]),
       ]),
     );

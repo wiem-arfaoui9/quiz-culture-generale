@@ -102,7 +102,7 @@ class _AdminCategoriesPageState extends State<AdminCategoriesPage> {
                   onTap: () => _questions(cat),
                   padding: const EdgeInsets.fromLTRB(14, 10, 4, 10),
                   child: Row(children: [
-                    CategoryIcon(cat.icon, size: 44),
+                    CategoryIcon(cat.icon, size: 44, seed: cat.id),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

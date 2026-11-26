@@ -51,28 +51,35 @@ class _QuizDetailPageState extends State<QuizDetailPage> {
     final title = widget.level == null ? 'Défi complet' : 'Niveau ${widget.level}, ${levelName(widget.level!).toLowerCase()}';
     final d = _d;
     return Scaffold(
+      backgroundColor: Palette.night,
       appBar: AppBar(title: Text(widget.category.name)),
-      body: d == null
+      body: AppBackground(
+        child: d == null
           ? (_error != null ? ErrorView(_error!, onRetry: _load) : const LoadingView())
           : ListView(padding: const EdgeInsets.fromLTRB(20, 4, 20, 24), children: [
               Constrained(
                 maxWidth: 720,
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  Text(title, style: context.text.headlineMedium),
-                  const SizedBox(height: 16),
+                  Row(children: [
+                    CategoryIcon(widget.category.icon, size: 56, seed: widget.category.id),
+                    const SizedBox(width: 14),
+                    Expanded(child: Text(title, style: context.text.headlineMedium)),
+                  ]),
+                  const SizedBox(height: 20),
                   _Rules(d: d),
                   const SizedBox(height: 24),
-                  const SectionTitle('Tes résultats'),
+                  const SectionTitle('Tes résultats', icon: Icons.insights_rounded),
                   if (d.myGames == 0)
                     Text("Tu n'as pas encore joué à ce quiz.", style: TextStyle(color: context.colors.muted))
                   else
                     StatRow([
-                      Stat('${d.myGames}', d.myGames > 1 ? 'parties' : 'partie'),
-                      Stat(formatPoints(d.myBest), 'record'),
-                      Stat(d.myAccuracy == null ? '–' : '${d.myAccuracy} %', 'de bonnes réponses'),
+                      Stat('${d.myGames}', d.myGames > 1 ? 'parties' : 'partie', icon: Icons.sports_esports_rounded),
+                      Stat(formatPoints(d.myBest), 'record', icon: Icons.emoji_events_rounded),
+                      Stat(d.myAccuracy == null ? '–' : '${d.myAccuracy} %', 'de bonnes réponses',
+                          icon: Icons.signal_cellular_alt_rounded, iconColor: context.colors.success),
                     ]),
                   const SizedBox(height: 24),
-                  const SectionTitle('Meilleurs joueurs'),
+                  const SectionTitle('Meilleurs joueurs', icon: Icons.leaderboard_rounded),
                   if (d.top.isEmpty)
                     Text('Personne n’a encore terminé ce quiz. La première place est libre.',
                         style: TextStyle(color: context.colors.muted))
@@ -82,18 +89,16 @@ class _QuizDetailPageState extends State<QuizDetailPage> {
                       child: Column(children: [
                         for (final p in d.top)
                           ListTile(
-                            leading: SizedBox(
-                              width: 28,
-                              child: Text('${p.rank}', style: TextStyle(fontWeight: FontWeight.w800, fontFeatures: tabular, color: context.colors.muted)),
-                            ),
-                            title: Text(p.username, style: const TextStyle(fontWeight: FontWeight.w600)),
-                            trailing: Text('${formatPoints(p.best)} pts', style: const TextStyle(fontWeight: FontWeight.w700, fontFeatures: tabular)),
+                            leading: RankBadge(p.rank),
+                            title: Text(p.username, style: const TextStyle(fontWeight: FontWeight.w700)),
+                            trailing: PointsPill(p.best),
                           ),
                       ]),
                     ),
                 ]),
               ),
             ]),
+      ),
       bottomNavigationBar: d == null
           ? null
           : SafeArea(
@@ -108,7 +113,7 @@ class _QuizDetailPageState extends State<QuizDetailPage> {
                         child: Text('Ce quiz n’a pas encore de questions.',
                             textAlign: TextAlign.center, style: TextStyle(color: context.colors.muted)),
                       ),
-                    FilledButton(onPressed: d.playable ? _play : null, child: const Text('Commencer la partie')),
+                    GradientButton(label: 'Commencer la partie', icon: Icons.play_arrow_rounded, onPressed: d.playable ? _play : null),
                   ]),
                 ),
               ),
@@ -154,9 +159,9 @@ class _Rules extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 12),
             child: Row(children: [
-              Icon(rows[i].$1, size: 20, color: c.brand),
+              Icon(rows[i].$1, size: 20, color: Palette.gold),
               const SizedBox(width: 12),
-              Expanded(child: Text(rows[i].$2)),
+              Expanded(child: Text(rows[i].$2, style: TextStyle(color: c.muted))),
               const SizedBox(width: 12),
               Flexible(
                 child: Text(rows[i].$3,

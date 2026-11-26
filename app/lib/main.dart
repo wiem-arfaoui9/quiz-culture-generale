@@ -51,9 +51,9 @@ class _QuizAppState extends State<QuizApp> {
         title: 'QuizMaster',
         navigatorKey: navigatorKey,
         debugShowCheckedModeBanner: false,
-        theme: buildTheme(Brightness.light),
-        darkTheme: buildTheme(Brightness.dark),
-        themeMode: ThemeMode.system,
+        theme: buildTheme(),
+        darkTheme: buildTheme(),
+        themeMode: ThemeMode.dark,
         home: const SplashPage(),
       );
 }

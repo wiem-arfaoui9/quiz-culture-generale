@@ -115,6 +115,7 @@ class _GamePageState extends State<GamePage> {
     if (choice != null && _hidden.contains(choice)) return;
 
     _ticker?.cancel();
+    if (choice != null) HapticFeedback.selectionClick();
     setState(() {
       _busy = true;
       _picked = choice;
@@ -130,6 +131,7 @@ class _GamePageState extends State<GamePage> {
         _busy = false;
         if (index >= 0 && index < _marks.length) _marks[index] = r.correct;
       });
+      r.correct ? HapticFeedback.lightImpact() : HapticFeedback.heavyImpact();
       if (r.finished) context.read<Session>().dataChanged();
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -243,12 +245,11 @@ class _GamePageState extends State<GamePage> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     Widget body;
     if (_fatal != null) {
       body = _FatalView(message: _fatal!, onRetry: _game == null ? _start : null, onBack: () => Navigator.of(context).pop());
     } else if (_game == null || _question == null) {
-      body = const Center(child: CircularProgressIndicator(color: Palette.mimosa));
+      body = const Center(child: CircularProgressIndicator(color: Palette.gold));
     } else if (_showLevelEnd && _feedback?.levelResult != null) {
       body = _LevelEndView(result: _feedback!.levelResult!, score: _game!.score, hints: _game!.hints, busy: _busy, onNext: _next);
     } else {
@@ -261,8 +262,8 @@ class _GamePageState extends State<GamePage> {
         if (!didPop) _quit();
       },
       child: Scaffold(
-        backgroundColor: c.stage,
-        body: SafeArea(child: body),
+        backgroundColor: Palette.night,
+        body: AppBackground(child: SafeArea(child: body)),
       ),
     );
   }
@@ -282,169 +283,262 @@ class _GamePageState extends State<GamePage> {
       bindings: keys,
       child: Focus(
         autofocus: true,
-        child: Constrained(
-          maxWidth: 720,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(8, 8, 8, 16),
-            child: Column(children: [
-              _topBar(g),
-              const SizedBox(height: 12),
-              Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: _progress(g)),
-              Expanded(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(12, 20, 12, 12),
-                  child: Column(children: [
-                    _TimerRing(remainingMs: _remainingMs, totalMs: g.timeLimit * 1000, frozen: _feedback != null),
-                    const SizedBox(height: 24),
-                    Text(
-                      q.text,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(color: Colors.white, fontSize: 24, height: 1.3, fontWeight: FontWeight.w700),
-                    ),
-                    const SizedBox(height: 28),
-                    for (var i = 0; i < q.options.length; i++) _option(i, q.options[i]),
-                  ]),
+        child: LayoutBuilder(builder: (context, box) {
+          final compact = box.maxHeight < 680;
+          final twoColumns = box.maxWidth >= 700;
+          return Constrained(
+            maxWidth: twoColumns ? 880 : 640,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+              child: Column(children: [
+                _topBar(g),
+                const SizedBox(height: 14),
+                Padding(padding: const EdgeInsets.symmetric(horizontal: 6), child: _progress(g)),
+                Expanded(
+                  child: SingleChildScrollView(
+                    padding: EdgeInsets.fromLTRB(6, compact ? 12 : 20, 6, 12),
+                    child: Column(children: [
+                      _TimerRing(
+                        remainingMs: _remainingMs,
+                        totalMs: g.timeLimit * 1000,
+                        frozen: _feedback != null,
+                        size: compact ? 78 : 100,
+                      ),
+                      SizedBox(height: compact ? 14 : 22),
+                      _QuestionCard(text: q.text, level: q.level, compact: compact),
+                      SizedBox(height: compact ? 14 : 20),
+                      _options(q, twoColumns),
+                    ]),
+                  ),
                 ),
-              ),
-              Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: _bottom(g)),
-            ]),
-          ),
-        ),
+                Padding(padding: const EdgeInsets.symmetric(horizontal: 6), child: _bottom(g)),
+              ]),
+            ),
+          );
+        }),
       ),
     );
   }
 
   Widget _topBar(GameState g) => Row(children: [
-        IconButton(
-          tooltip: 'Quitter la partie',
-          onPressed: _quit,
-          icon: const Icon(Icons.close_rounded, color: Colors.white),
+        Material(
+          color: Palette.card,
+          shape: const CircleBorder(side: BorderSide(color: Palette.line)),
+          child: IconButton(
+            tooltip: 'Quitter la partie',
+            onPressed: _quit,
+            icon: const Icon(Icons.close_rounded, color: Colors.white),
+          ),
         ),
-        const SizedBox(width: 4),
+        const SizedBox(width: 12),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(widget.category.name,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 16)),
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 16)),
             Text(
               g.isChallenge ? 'Défi complet, niveau ${g.level} sur ${g.maxLevel}' : 'Niveau ${g.level}, ${levelName(g.level).toLowerCase()}',
-              style: TextStyle(color: Colors.white.withAlpha(180), fontSize: 13),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Palette.muted, fontSize: 13),
             ),
           ]),
         ),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-          decoration: BoxDecoration(color: Palette.mimosa, borderRadius: BorderRadius.circular(12)),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            const Icon(Icons.star_rounded, size: 18, color: Palette.ink),
-            const SizedBox(width: 4),
-            Text('${g.score}', style: const TextStyle(color: Palette.ink, fontWeight: FontWeight.w800, fontSize: 16, fontFeatures: tabular)),
-          ]),
+        const SizedBox(width: 8),
+        Semantics(
+          label: 'Score : ${g.score} points',
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            decoration: BoxDecoration(gradient: Palette.goldGradient, borderRadius: BorderRadius.circular(16)),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              const Icon(Icons.star_rounded, size: 18, color: Palette.night),
+              const SizedBox(width: 4),
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 250),
+                transitionBuilder: (child, anim) => ScaleTransition(scale: anim, child: child),
+                child: Text('${g.score}',
+                    key: ValueKey(g.score),
+                    style: const TextStyle(color: Palette.night, fontWeight: FontWeight.w900, fontSize: 16, fontFeatures: tabular)),
+              ),
+            ]),
+          ),
         ),
-        const SizedBox(width: 4),
       ]);
 
   Widget _progress(GameState g) {
     final current = g.questionNumber - 1;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
+        Text('Question ${g.questionNumber}',
+            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 14, fontFeatures: tabular)),
+        Text(' / ${g.questionsInLevel}', style: const TextStyle(color: Palette.muted, fontSize: 14, fontFeatures: tabular)),
+        const Spacer(),
+        const Icon(Icons.call_split_rounded, size: 16, color: Palette.gold),
+        const SizedBox(width: 4),
+        Text('${g.hints}', style: const TextStyle(color: Palette.muted, fontSize: 13, fontFeatures: tabular)),
+      ]),
+      const SizedBox(height: 8),
+      Row(children: [
         for (var i = 0; i < _marks.length; i++)
           Expanded(
             child: AnimatedContainer(
-              duration: const Duration(milliseconds: 250),
-              height: 6,
+              duration: const Duration(milliseconds: 300),
+              height: 7,
               margin: const EdgeInsets.symmetric(horizontal: 2),
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(3),
+                borderRadius: BorderRadius.circular(4),
+                gradient: _marks[i] == null && i == current ? Palette.brandGradient : null,
                 color: switch (_marks[i]) {
                   true => Palette.right,
                   false => Palette.wrong,
-                  null => i == current ? Colors.white : Colors.white.withAlpha(45),
+                  null => i == current ? null : Colors.white.withAlpha(30),
                 },
               ),
             ),
           ),
       ]),
-      const SizedBox(height: 8),
-      Text('Question ${g.questionNumber} sur ${g.questionsInLevel}',
-          style: TextStyle(color: Colors.white.withAlpha(190), fontSize: 13, fontFeatures: tabular)),
+    ]);
+  }
+
+  Widget _options(GameQuestion q, bool twoColumns) {
+    final tiles = [for (var i = 0; i < q.options.length; i++) _option(i, q.options[i])];
+    if (!twoColumns) {
+      return Column(children: [for (final t in tiles) Padding(padding: const EdgeInsets.only(bottom: 12), child: t)]);
+    }
+    return Column(children: [
+      for (var r = 0; r < tiles.length; r += 2)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: IntrinsicHeight(
+            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Expanded(child: tiles[r]),
+              const SizedBox(width: 12),
+              Expanded(child: r + 1 < tiles.length ? tiles[r + 1] : const SizedBox.shrink()),
+            ]),
+          ),
+        ),
     ]);
   }
 
   Widget _option(int i, String text) {
     final fb = _feedback;
-    final hidden = _hidden.contains(i);
-    var bg = Colors.white;
-    var fg = Palette.ink;
-    var badgeBg = const Color(0xFFE9E9FB);
-    var badgeFg = Palette.indigo;
+    final hidden = _hidden.contains(i) && fb == null;
+    final isCorrect = fb != null && i == fb.correctIndex;
+    final isWrongPick = fb != null && i == fb.chosenIndex && !isCorrect;
+    final pending = fb == null && _busy && _picked == i;
+
+    Color? bg = Palette.card;
+    Gradient? gradient;
+    Color border = Palette.line;
+    Color fg = Colors.white;
+    Gradient? badgeGradient = Palette.brandGradient;
+    Color? badgeColor;
     IconData? icon;
 
-    if (fb != null) {
-      if (i == fb.correctIndex) {
-        bg = Palette.right;
-        fg = Colors.white;
-        badgeBg = Colors.white.withAlpha(50);
-        badgeFg = Colors.white;
-        icon = Icons.check_rounded;
-      } else if (i == fb.chosenIndex) {
-        bg = Palette.wrong;
-        fg = Colors.white;
-        badgeBg = Colors.white.withAlpha(50);
-        badgeFg = Colors.white;
-        icon = Icons.close_rounded;
-      } else {
-        bg = Colors.white.withAlpha(30);
-        fg = Colors.white.withAlpha(160);
-        badgeBg = Colors.white.withAlpha(25);
-        badgeFg = Colors.white.withAlpha(160);
-      }
-    } else if (_busy && _picked == i) {
-      bg = Palette.mimosa;
+    if (isCorrect) {
+      bg = const Color(0xFF0F3D2A);
+      border = Palette.right;
+      badgeGradient = null;
+      badgeColor = Palette.right;
+      icon = Icons.check_circle_rounded;
+    } else if (isWrongPick) {
+      bg = const Color(0xFF45172A);
+      border = Palette.wrong;
+      badgeGradient = null;
+      badgeColor = Palette.wrong;
+      icon = Icons.cancel_rounded;
+    } else if (fb != null) {
+      fg = Colors.white.withAlpha(110);
+      border = Palette.line.withAlpha(90);
+      bg = Palette.card.withAlpha(150);
+      badgeGradient = null;
+      badgeColor = Palette.cardHigh;
+    } else if (pending) {
+      bg = null;
+      gradient = Palette.brandGradient;
+      border = Colors.white.withAlpha(60);
+      badgeGradient = null;
+      badgeColor = Colors.white.withAlpha(45);
     }
 
     final enabled = fb == null && !_busy && !hidden;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Opacity(
-        opacity: hidden && fb == null ? 0.3 : 1,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(16)),
-          child: Material(
-            type: MaterialType.transparency,
-            child: InkWell(
-              borderRadius: BorderRadius.circular(16),
-              onTap: enabled ? () => _submit(i) : null,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-                child: Row(children: [
-                  Container(
-                    width: 34,
-                    height: 34,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(color: badgeBg, borderRadius: BorderRadius.circular(10)),
-                    child: Text('ABCD'[i], style: TextStyle(color: badgeFg, fontWeight: FontWeight.w800)),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Text(
-                      text,
-                      style: TextStyle(
-                        color: fg,
-                        fontSize: 17,
-                        fontWeight: FontWeight.w600,
-                        decoration: hidden && fb == null ? TextDecoration.lineThrough : null,
-                      ),
-                    ),
-                  ),
-                  if (icon != null) Icon(icon, color: Colors.white),
-                ]),
+    final tile = AnimatedContainer(
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOut,
+      constraints: const BoxConstraints(minHeight: 64),
+      decoration: BoxDecoration(
+        color: gradient == null ? bg : null,
+        gradient: gradient,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: border, width: isCorrect || isWrongPick ? 2 : 1.2),
+        boxShadow: isCorrect
+            ? const [BoxShadow(color: Color(0x5522C55E), blurRadius: 18)]
+            : (isWrongPick ? const [BoxShadow(color: Color(0x55F43F5E), blurRadius: 18)] : null),
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(20),
+          onTap: enabled ? () => _submit(i) : null,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: Row(children: [
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 220),
+                width: 38,
+                height: 38,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  gradient: badgeGradient,
+                  color: badgeGradient == null ? badgeColor : null,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text('ABCD'[i], style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 16)),
               ),
-            ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Text(
+                  text,
+                  style: TextStyle(
+                    color: fg,
+                    fontSize: 17,
+                    height: 1.3,
+                    fontWeight: FontWeight.w600,
+                    decoration: hidden ? TextDecoration.lineThrough : null,
+                    decorationColor: Palette.muted,
+                  ),
+                ),
+              ),
+              if (icon != null) ...[
+                const SizedBox(width: 8),
+                Icon(icon, color: isCorrect ? Palette.right : Palette.wrong, size: 26),
+              ],
+            ]),
           ),
         ),
+      ),
+    );
+
+    final animated = (isCorrect || isWrongPick) && !reduceMotion(context)
+        ? TweenAnimationBuilder<double>(
+            key: ValueKey('fb-$i-${_question?.id}'),
+            tween: Tween<double>(begin: 0.94, end: 1.0),
+            duration: const Duration(milliseconds: 380),
+            curve: Curves.elasticOut,
+            builder: (context, v, child) => Transform.scale(scale: v, child: child),
+            child: tile,
+          )
+        : tile;
+
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      label: 'Réponse ${'ABCD'[i]} : $text${isCorrect ? ', bonne réponse' : ''}${isWrongPick ? ', ta réponse, fausse' : ''}',
+      child: AnimatedOpacity(
+        duration: const Duration(milliseconds: 200),
+        opacity: hidden ? 0.28 : 1,
+        child: PressScale(enabled: enabled, child: animated),
       ),
     );
   }
@@ -458,21 +552,24 @@ class _GamePageState extends State<GamePage> {
           Text(_sendError!, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white)),
           const SizedBox(height: 8),
           if (_remainingMs <= 0)
-            FilledButton(
-              style: FilledButton.styleFrom(backgroundColor: Palette.mimosa, foregroundColor: Palette.ink),
+            GradientButton(
+              label: 'Renvoyer',
+              icon: Icons.refresh_rounded,
+              gold: true,
               onPressed: () {
                 setState(() => _sendError = null);
                 _submit(null);
               },
-              child: const Text('Renvoyer'),
             ),
           const SizedBox(height: 8),
         ],
         OutlinedButton.icon(
           style: OutlinedButton.styleFrom(
-            foregroundColor: Colors.white,
-            disabledForegroundColor: Colors.white.withAlpha(90),
-            side: BorderSide(color: Colors.white.withAlpha(canFifty ? 120 : 40), width: 1.5),
+            foregroundColor: Palette.gold,
+            disabledForegroundColor: Palette.muted.withAlpha(120),
+            backgroundColor: Palette.card.withAlpha(200),
+            side: BorderSide(color: canFifty ? Palette.gold.withAlpha(150) : Palette.line, width: 1.5),
+            shape: const StadiumBorder(),
           ),
           onPressed: canFifty ? _fifty : null,
           icon: const Icon(Icons.call_split_rounded),
@@ -481,7 +578,7 @@ class _GamePageState extends State<GamePage> {
       ]);
     }
 
-    final title = fb.timedOut ? 'Temps écoulé' : (fb.correct ? 'Bonne réponse' : 'Mauvaise réponse');
+    final title = fb.timedOut ? 'Temps écoulé' : (fb.correct ? 'Bonne réponse !' : 'Mauvaise réponse');
     final color = fb.correct ? Palette.right : Palette.wrong;
     final String action;
     if (fb.finished) {
@@ -492,68 +589,142 @@ class _GamePageState extends State<GamePage> {
       action = 'Question suivante';
     }
 
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18)),
-      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
-          Icon(fb.correct ? Icons.check_circle_rounded : (fb.timedOut ? Icons.timer_off_rounded : Icons.cancel_rounded), color: color),
-          const SizedBox(width: 8),
-          Expanded(child: Text(title, style: TextStyle(color: color, fontWeight: FontWeight.w800, fontSize: 17))),
-          if (fb.points > 0)
-            Text('+${fb.points} pts', style: const TextStyle(color: Palette.ink, fontWeight: FontWeight.w800, fontFeatures: tabular)),
-        ]),
-        if (fb.explanation.isNotEmpty) ...[
-          const SizedBox(height: 8),
-          Text(fb.explanation, style: const TextStyle(color: Palette.ink, height: 1.4)),
-        ],
-        const SizedBox(height: 14),
-        FilledButton(
-          style: FilledButton.styleFrom(backgroundColor: Palette.indigo, foregroundColor: Colors.white),
-          onPressed: _busy ? null : _continue,
-          child: Text(action),
+    return TweenAnimationBuilder<double>(
+      key: ValueKey('panel-${_question?.id}'),
+      tween: Tween<double>(begin: reduceMotion(context) ? 1.0 : 0.0, end: 1.0),
+      duration: const Duration(milliseconds: 260),
+      curve: Curves.easeOutCubic,
+      builder: (context, t, child) => Opacity(opacity: t, child: Transform.translate(offset: Offset(0, 24 * (1 - t)), child: child)),
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Palette.card,
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(color: color.withAlpha(140), width: 1.5),
+          boxShadow: const [BoxShadow(color: Color(0x80000000), blurRadius: 24, offset: Offset(0, 8))],
         ),
-      ]),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(color: color.withAlpha(45), shape: BoxShape.circle),
+              child: Icon(fb.correct ? Icons.check_rounded : (fb.timedOut ? Icons.timer_off_rounded : Icons.close_rounded),
+                  color: color, size: 22),
+            ),
+            const SizedBox(width: 10),
+            Expanded(child: Text(title, style: TextStyle(color: color, fontWeight: FontWeight.w800, fontSize: 18))),
+            if (fb.points > 0) PointsPill(fb.points, gold: true),
+          ]),
+          if (fb.explanation.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Text(fb.explanation, style: const TextStyle(color: Palette.muted, height: 1.45, fontSize: 15)),
+          ],
+          const SizedBox(height: 14),
+          GradientButton(
+            label: action,
+            icon: fb.finished ? Icons.emoji_events_rounded : Icons.arrow_forward_rounded,
+            busy: _busy,
+            onPressed: _busy ? null : _continue,
+          ),
+        ]),
+      ),
     );
   }
 }
 
-/// Chronomètre circulaire : mimosa, puis orange, puis rouge.
+/// Carte de la question : grande, lisible, centrée.
+class _QuestionCard extends StatelessWidget {
+  final String text;
+  final int level;
+  final bool compact;
+  const _QuestionCard({required this.text, required this.level, required this.compact});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: double.infinity,
+        padding: EdgeInsets.fromLTRB(20, compact ? 16 : 22, 20, compact ? 18 : 26),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(26),
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFF1F1D5C), Color(0xFF15173F)],
+          ),
+          border: Border.all(color: Palette.line),
+        ),
+        child: Column(children: [
+          LevelBadge(level),
+          SizedBox(height: compact ? 10 : 14),
+          Text(
+            text,
+            textAlign: TextAlign.center,
+            style: TextStyle(color: Colors.white, fontSize: compact ? 20 : 23, height: 1.32, fontWeight: FontWeight.w800),
+          ),
+        ]),
+      );
+}
+
+/// Chronomètre circulaire animé : or, puis orange, puis rouge ; pulse dans les 5 dernières secondes.
 class _TimerRing extends StatelessWidget {
   final int remainingMs;
   final int totalMs;
   final bool frozen;
-  const _TimerRing({required this.remainingMs, required this.totalMs, required this.frozen});
+  final double size;
+  const _TimerRing({required this.remainingMs, required this.totalMs, required this.frozen, this.size = 100});
 
   @override
   Widget build(BuildContext context) {
     final fraction = totalMs <= 0 ? 0.0 : (remainingMs / totalMs).clamp(0.0, 1.0);
-    final color = fraction > 0.5 ? Palette.mimosa : (fraction > 0.25 ? const Color(0xFFFF9F43) : Palette.wrong);
+    final color = fraction > 0.5 ? Palette.gold : (fraction > 0.25 ? const Color(0xFFFF9F43) : Palette.wrong);
     final seconds = (remainingMs / 1000).ceil();
+    final urgent = !frozen && seconds <= 5 && seconds > 0;
+    final pulse = urgent && !reduceMotion(context) && seconds.isOdd;
+
     return Semantics(
       label: '$seconds secondes restantes',
-      child: SizedBox(
-        width: 96,
-        height: 96,
-        child: Stack(fit: StackFit.expand, children: [
-          CircularProgressIndicator(
-            value: fraction,
-            strokeWidth: 7,
-            color: frozen ? Colors.white.withAlpha(120) : color,
-            backgroundColor: Colors.white.withAlpha(35),
+      child: AnimatedScale(
+        scale: pulse ? 1.08 : 1,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOut,
+        child: Container(
+          width: size,
+          height: size,
+          padding: const EdgeInsets.all(6),
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: Palette.card,
+            boxShadow: [BoxShadow(color: (frozen ? Palette.violet : color).withAlpha(urgent ? 120 : 70), blurRadius: urgent ? 28 : 20)],
           ),
-          Center(
-            child: Text(
-              '$seconds',
-              style: TextStyle(
-                color: frozen ? Colors.white.withAlpha(160) : Colors.white,
-                fontSize: 34,
-                fontWeight: FontWeight.w800,
-                fontFeatures: tabular,
+          child: Stack(fit: StackFit.expand, children: [
+            TweenAnimationBuilder<double>(
+              tween: Tween<double>(end: fraction),
+              duration: const Duration(milliseconds: 120),
+              builder: (context, v, _) => CircularProgressIndicator(
+                value: v,
+                strokeWidth: size * 0.075,
+                strokeCap: StrokeCap.round,
+                color: frozen ? Palette.muted : color,
+                backgroundColor: Colors.white.withAlpha(25),
               ),
             ),
-          ),
-        ]),
+            Center(
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Text(
+                  '$seconds',
+                  style: TextStyle(
+                    color: frozen ? Palette.muted : Colors.white,
+                    fontSize: size * 0.34,
+                    height: 1,
+                    fontWeight: FontWeight.w900,
+                    fontFeatures: tabular,
+                  ),
+                ),
+                if (size >= 90) const Text('sec', style: TextStyle(color: Palette.muted, fontSize: 11)),
+              ]),
+            ),
+          ]),
+        ),
       ),
     );
   }
@@ -572,29 +743,42 @@ class _LevelEndView extends StatelessWidget {
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(28),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 420),
+            constraints: const BoxConstraints(maxWidth: 440),
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              const Icon(Icons.flag_rounded, color: Palette.mimosa, size: 56),
-              const SizedBox(height: 16),
+              Center(
+                child: Container(
+                  width: 96,
+                  height: 96,
+                  decoration: const BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: Palette.goldGradient,
+                    boxShadow: [BoxShadow(color: Color(0x80F5A524), blurRadius: 30)],
+                  ),
+                  child: const Icon(Icons.flag_rounded, color: Palette.night, size: 50),
+                ),
+              ),
+              const SizedBox(height: 22),
               Text('Niveau ${result.level} réussi',
                   textAlign: TextAlign.center,
                   style: const TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.w800, letterSpacing: -0.8)),
-              const SizedBox(height: 10),
-              Text(
-                '${result.correct} bonnes réponses sur ${result.total}. Ton score : $score points.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.white.withAlpha(210), fontSize: 16, height: 1.4),
-              ),
+              const SizedBox(height: 18),
+              StatRow([
+                Stat('${result.correct}/${result.total}', 'bonnes réponses', icon: Icons.check_circle_rounded, iconColor: Palette.right),
+                Stat('$score', 'points', icon: Icons.star_rounded),
+                Stat('$hints', hints > 1 ? 'aides 50/50' : 'aide 50/50', icon: Icons.call_split_rounded),
+              ]),
               if (result.bonusHint) ...[
-                const SizedBox(height: 6),
-                Text('Tu gagnes une aide 50/50 (tu en as $hints).',
-                    textAlign: TextAlign.center, style: TextStyle(color: Colors.white.withAlpha(210), fontSize: 16)),
+                const SizedBox(height: 12),
+                const Text('+1 aide 50/50 pour le niveau suivant.',
+                    textAlign: TextAlign.center, style: TextStyle(color: Palette.gold, fontWeight: FontWeight.w700)),
               ],
-              const SizedBox(height: 28),
-              FilledButton(
-                style: FilledButton.styleFrom(backgroundColor: Palette.mimosa, foregroundColor: Palette.ink),
+              const SizedBox(height: 26),
+              GradientButton(
+                label: 'Commencer le niveau ${result.nextLevel}',
+                icon: Icons.play_arrow_rounded,
+                gold: true,
+                busy: busy,
                 onPressed: busy ? null : onNext,
-                child: Text('Commencer le niveau ${result.nextLevel}'),
               ),
             ]),
           ),
@@ -615,17 +799,15 @@ class _FatalView extends StatelessWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 420),
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              const Icon(Icons.error_outline_rounded, color: Palette.gold, size: 48),
+              const SizedBox(height: 14),
               Text(message, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 17, height: 1.4)),
               const SizedBox(height: 20),
               if (onRetry != null) ...[
-                FilledButton(
-                  style: FilledButton.styleFrom(backgroundColor: Palette.mimosa, foregroundColor: Palette.ink),
-                  onPressed: onRetry,
-                  child: const Text('Réessayer'),
-                ),
+                GradientButton(label: 'Réessayer', icon: Icons.refresh_rounded, onPressed: onRetry),
                 const SizedBox(height: 8),
               ],
-              TextButton(onPressed: onBack, child: const Text('Retour', style: TextStyle(color: Colors.white))),
+              TextButton(onPressed: onBack, child: const Text('Retour')),
             ]),
           ),
         ),

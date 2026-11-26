@@ -47,10 +47,11 @@ class _ReviewPageState extends State<ReviewPage> {
   Widget build(BuildContext context) {
     final r = _review;
     return Scaffold(
+      backgroundColor: Palette.night,
       appBar: AppBar(title: const Text('Correction')),
-      body: r == null
-          ? (_error != null ? ErrorView(_error!, onRetry: _load) : const LoadingView())
-          : _content(r),
+      body: AppBackground(
+        child: r == null ? (_error != null ? ErrorView(_error!, onRetry: _load) : const LoadingView()) : _content(r),
+      ),
     );
   }
 
@@ -65,7 +66,7 @@ class _ReviewPageState extends State<ReviewPage> {
         maxWidth: 720,
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
-            CategoryIcon(g.category.icon, size: 48),
+            CategoryIcon(g.category.icon, size: 52, seed: g.category.id),
             const SizedBox(width: 14),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -76,9 +77,9 @@ class _ReviewPageState extends State<ReviewPage> {
           ]),
           const SizedBox(height: 16),
           StatRow([
-            Stat(formatPoints(g.points), 'points'),
-            Stat('${g.correct ?? 0}/${g.total ?? 0}', 'bonnes réponses'),
-            Stat(g.accuracy == null ? '–' : '${g.accuracy} %', 'de réussite'),
+            Stat(formatPoints(g.points), 'points', icon: Icons.star_rounded),
+            Stat('${g.correct ?? 0}/${g.total ?? 0}', 'bonnes réponses', icon: Icons.check_circle_rounded, iconColor: c.success),
+            Stat(g.accuracy == null ? '–' : '${g.accuracy} %', 'de réussite', icon: Icons.signal_cellular_alt_rounded),
           ]),
           const SizedBox(height: 20),
           Align(
@@ -113,10 +114,15 @@ class _AnswerCard extends StatelessWidget {
     final c = context.colors;
     final seconds = (a.timeMs / 1000).toStringAsFixed(1).replaceAll('.', ',');
     return Panel(
-      borderColor: a.isCorrect ? c.line : c.danger.withAlpha(110),
+      borderColor: a.isCorrect ? c.success.withAlpha(90) : c.danger.withAlpha(120),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          Text('Question ${a.position}', style: TextStyle(color: c.muted, fontWeight: FontWeight.w600)),
+          Icon(a.isCorrect ? Icons.check_circle_rounded : Icons.cancel_rounded, size: 20, color: a.isCorrect ? c.success : c.danger),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text('Question ${a.position}',
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: c.muted, fontWeight: FontWeight.w700)),
+          ),
           const SizedBox(width: 8),
           LevelBadge(a.level, compact: true),
           const Spacer(),
@@ -140,7 +146,7 @@ class _AnswerCard extends StatelessWidget {
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(color: c.brandSoft, borderRadius: BorderRadius.circular(12)),
             child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Icon(Icons.lightbulb_outline_rounded, size: 18, color: c.onBrandSoft),
+              const Icon(Icons.lightbulb_rounded, size: 18, color: Palette.gold),
               const SizedBox(width: 8),
               Expanded(child: Text(a.explanation, style: TextStyle(color: c.onBrandSoft, height: 1.4))),
             ]),
