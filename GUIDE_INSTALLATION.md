@@ -193,3 +193,5 @@ Toutes les routes commencent par `/api`. « Connecté » = en-tête `Authorizati
 
 Routes de la v1 **supprimées pour raison de sécurité** : `GET /quiz/:categorie/:niveau` (envoyait les bonnes réponses
 au téléphone) et `POST /scores` (le téléphone choisissait son score). Le serveur gère désormais toute la partie.
+
+Cloned and tested by Ela
