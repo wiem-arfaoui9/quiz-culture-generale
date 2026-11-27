@@ -11,6 +11,7 @@ import 'home_shell.dart';
 import 'history_page.dart';
 import 'quiz_list_page.dart';
 import 'review_page.dart';
+import '../screens/chat_screen.dart';
 
 class HomeTab extends StatefulWidget {
   final void Function(int tab) onOpenTab;
@@ -34,6 +35,14 @@ class _HomeTabState extends State<HomeTab> with SessionRefresh<HomeTab> {
 
   @override
   void onDataChanged() => _load();
+
+  void _openChat() {
+  Navigator.of(context).push(
+    MaterialPageRoute(
+      builder: (_) => const ChatScreen(),
+    ),
+  );
+}
 
   Future<void> _load() async {
     final api = context.read<Session>().api;
@@ -111,9 +120,67 @@ class _HomeTabState extends State<HomeTab> with SessionRefresh<HomeTab> {
                     ]),
                   ),
                 ]),
-                const SizedBox(height: 22),
-                if (s.games == 0)
-                  _FirstGame(onStart: () => widget.onOpenTab(Tabs.play))
+                                const SizedBox(height: 22),
+
+                              // Assistant IA card
+                              Panel(
+                                borderColor: Palette.gold.withAlpha(90),
+                                padding: const EdgeInsets.all(16),
+                                child: Row(
+                                  children: [
+                                    Container(
+                                      width: 48,
+                                      height: 48,
+                                      decoration: BoxDecoration(
+                                        color: Palette.gold.withAlpha(30),
+                                        borderRadius: BorderRadius.circular(14),
+                                      ),
+                                      child: const Icon(
+                                        Icons.auto_awesome_rounded,
+                                        color: Palette.gold,
+                                        size: 26,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 14),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          const Text(
+                                            'Assistant IA',
+                                            style: TextStyle(
+                                              fontSize: 16,
+                                              fontWeight: FontWeight.w800,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 4),
+                                          Text(
+                                            'Pose tes questions et apprends de nouvelles choses.',
+                                            style: TextStyle(
+                                              color: c.muted,
+                                              fontSize: 12,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    IconButton(
+                                      onPressed: _openChat,
+                                      icon: const Icon(
+                                        Icons.arrow_forward_ios_rounded,
+                                        size: 18,
+                                        color: Palette.gold,
+                                      ),
+                                      tooltip: 'Ouvrir l’assistant IA',
+                                    ),
+                                  ],
+                                ),
+                              ),
+
+                              const SizedBox(height: 22),
+
+                              if (s.games == 0)
+                                _FirstGame(onStart: () => widget.onOpenTab(Tabs.play))
                 else
                   StatRow([
                     Stat(formatPoints(s.globalPoints), 'points au classement', icon: Icons.star_rounded),

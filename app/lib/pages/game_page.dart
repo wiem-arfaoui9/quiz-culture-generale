@@ -29,6 +29,8 @@ class _GamePageState extends State<GamePage> {
   int? _picked;
   List<bool?> _marks = []; // résultat de chaque question du niveau
   bool _busy = false;
+  String? _aiHint;
+  bool _hintLoading = false;
   bool _showLevelEnd = false;
   String? _fatal; // erreur bloquante (partie impossible à lancer ou expirée)
   String? _sendError; // échec d'envoi d'une réponse
@@ -78,6 +80,8 @@ class _GamePageState extends State<GamePage> {
       _picked = null;
       _busy = false;
       _sendError = null;
+      _aiHint = null;
+      _hintLoading = false;
       _showLevelEnd = false;
       if (newLevel || _marks.length != g.questionsInLevel) _marks = List<bool?>.filled(g.questionsInLevel, null);
       if (g.question != null) {
@@ -216,6 +220,51 @@ class _GamePageState extends State<GamePage> {
     }
   }
 
+  Future<void> _getAiHint() async {
+  final g = _game;
+  final q = _question;
+
+  if (g == null ||
+      q == null ||
+      _busy ||
+      _hintLoading ||
+      _feedback != null ||
+      _aiHint != null) {
+    return;
+  }
+
+  setState(() {
+    _hintLoading = true;
+  });
+
+  try {
+    final hint = await _api.aiHint(g.id, q.id);
+
+    if (!mounted) return;
+
+    // Make sure the player is still on the same question
+    if (_game?.id == g.id &&
+        _question?.id == q.id &&
+        _feedback == null) {
+      setState(() {
+        _aiHint = hint;
+      });
+    }
+  } catch (e) {
+    if (mounted &&
+        _game?.id == g.id &&
+        _question?.id == q.id &&
+        _feedback == null) {
+      snack(context, errorText(e));
+    }
+  } finally {
+    if (mounted && _question?.id == q.id) {
+      setState(() {
+        _hintLoading = false;
+      });
+    }
+  }
+}
   Future<void> _quit() async {
     if (!_inProgress) {
       Navigator.of(context).pop();
@@ -306,6 +355,52 @@ class _GamePageState extends State<GamePage> {
                       ),
                       SizedBox(height: compact ? 14 : 22),
                       _QuestionCard(text: q.text, level: q.level, compact: compact),
+
+                      if (_aiHint != null && _aiHint!.trim().isNotEmpty) ...[
+                        const SizedBox(height: 14),
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: Palette.card,
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(color: Palette.gold.withAlpha(150)),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Row(
+                                children: [
+                                  Icon(
+                                    Icons.auto_awesome_rounded,
+                                    color: Palette.gold,
+                                    size: 20,
+                                  ),
+                                  SizedBox(width: 8),
+                                  Text(
+                                    'Indice de l’IA',
+                                    style: TextStyle(
+                                      color: Palette.gold,
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 15,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                _aiHint!,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 15,
+                                  height: 1.5,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+
                       SizedBox(height: compact ? 14 : 20),
                       _options(q, twoColumns),
                     ]),
@@ -545,42 +640,80 @@ class _GamePageState extends State<GamePage> {
 
   Widget _bottom(GameState g) {
     final fb = _feedback;
+
+    // Tant que la réponse n'est pas envoyée, afficher les trois aides.
     if (fb == null) {
-      final canFifty = g.hints > 0 && _hidden.isEmpty && !_busy;
-      return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        if (_sendError != null) ...[
-          Text(_sendError!, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white)),
-          const SizedBox(height: 8),
-          if (_remainingMs <= 0)
-            GradientButton(
-              label: 'Renvoyer',
-              icon: Icons.refresh_rounded,
-              gold: true,
-              onPressed: () {
-                setState(() => _sendError = null);
-                _submit(null);
-              },
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Aide 50/50
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
+              foregroundColor: Palette.gold,
+              disabledForegroundColor: Palette.muted.withAlpha(120),
+              backgroundColor: Palette.card.withAlpha(200),
+              side: BorderSide(
+                color: Palette.gold.withAlpha(150),
+                width: 1.5,
+              ),
+              shape: const StadiumBorder(),
             ),
+            onPressed: g.hints > 0 && _hidden.isEmpty && !_busy
+                ? _fifty
+                : null,
+            icon: const Icon(Icons.call_split_rounded),
+            label: Text(
+              '50/50, ${plural(g.hints, 'aide restante', 'aides restantes')}',
+            ),
+          ),
+          const SizedBox(height: 8),
+
+          // Nouvel indice généré par l'IA
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
+              foregroundColor: Palette.gold,
+              disabledForegroundColor: Palette.muted.withAlpha(120),
+              backgroundColor: Palette.card.withAlpha(200),
+              side: BorderSide(
+                color: Palette.gold.withAlpha(150),
+                width: 1.5,
+              ),
+              shape: const StadiumBorder(),
+            ),
+            onPressed: !_busy && !_hintLoading && _aiHint == null
+                ? _getAiHint
+                : null,
+            icon: _hintLoading
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Palette.gold,
+                    ),
+                  )
+                : const Icon(Icons.auto_awesome_rounded),
+            label: Text(
+              _hintLoading
+                  ? 'Génération de l’indice...'
+                  : _aiHint != null
+                      ? 'Indice affiché'
+                      : 'Obtenir un indice IA',
+            ),
+          ),
           const SizedBox(height: 8),
         ],
-        OutlinedButton.icon(
-          style: OutlinedButton.styleFrom(
-            foregroundColor: Palette.gold,
-            disabledForegroundColor: Palette.muted.withAlpha(120),
-            backgroundColor: Palette.card.withAlpha(200),
-            side: BorderSide(color: canFifty ? Palette.gold.withAlpha(150) : Palette.line, width: 1.5),
-            shape: const StadiumBorder(),
-          ),
-          onPressed: canFifty ? _fifty : null,
-          icon: const Icon(Icons.call_split_rounded),
-          label: Text(g.hints > 0 ? '50/50, ${plural(g.hints, 'aide restante', 'aides restantes')}' : 'Plus d’aide 50/50'),
-        ),
-      ]);
+      );
     }
 
-    final title = fb.timedOut ? 'Temps écoulé' : (fb.correct ? 'Bonne réponse !' : 'Mauvaise réponse');
+    // À partir d'ici, fb n'est plus null : on affiche la correction.
+    final title = fb.timedOut
+        ? 'Temps écoulé'
+        : (fb.correct ? 'Bonne réponse !' : 'Mauvaise réponse');
     final color = fb.correct ? Palette.right : Palette.wrong;
     final String action;
+
     if (fb.finished) {
       action = 'Voir mon résultat';
     } else if (fb.levelResult?.nextLevel != null) {
@@ -591,46 +724,96 @@ class _GamePageState extends State<GamePage> {
 
     return TweenAnimationBuilder<double>(
       key: ValueKey('panel-${_question?.id}'),
-      tween: Tween<double>(begin: reduceMotion(context) ? 1.0 : 0.0, end: 1.0),
+      tween: Tween<double>(
+        begin: reduceMotion(context) ? 1.0 : 0.0,
+        end: 1.0,
+      ),
       duration: const Duration(milliseconds: 260),
       curve: Curves.easeOutCubic,
-      builder: (context, t, child) => Opacity(opacity: t, child: Transform.translate(offset: Offset(0, 24 * (1 - t)), child: child)),
+      builder: (context, t, child) => Opacity(
+        opacity: t,
+        child: Transform.translate(
+          offset: Offset(0, 24 * (1 - t)),
+          child: child,
+        ),
+      ),
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: Palette.card,
           borderRadius: BorderRadius.circular(24),
           border: Border.all(color: color.withAlpha(140), width: 1.5),
-          boxShadow: const [BoxShadow(color: Color(0x80000000), blurRadius: 24, offset: Offset(0, 8))],
-        ),
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Row(children: [
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(color: color.withAlpha(45), shape: BoxShape.circle),
-              child: Icon(fb.correct ? Icons.check_rounded : (fb.timedOut ? Icons.timer_off_rounded : Icons.close_rounded),
-                  color: color, size: 22),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x80000000),
+              blurRadius: 24,
+              offset: Offset(0, 8),
             ),
-            const SizedBox(width: 10),
-            Expanded(child: Text(title, style: TextStyle(color: color, fontWeight: FontWeight.w800, fontSize: 18))),
-            if (fb.points > 0) PointsPill(fb.points, gold: true),
-          ]),
-          if (fb.explanation.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            Text(fb.explanation, style: const TextStyle(color: Palette.muted, height: 1.45, fontSize: 15)),
           ],
-          const SizedBox(height: 14),
-          GradientButton(
-            label: action,
-            icon: fb.finished ? Icons.emoji_events_rounded : Icons.arrow_forward_rounded,
-            busy: _busy,
-            onPressed: _busy ? null : _continue,
-          ),
-        ]),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: color.withAlpha(45),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    fb.correct
+                        ? Icons.check_rounded
+                        : (fb.timedOut
+                            ? Icons.timer_off_rounded
+                            : Icons.close_rounded),
+                    color: color,
+                    size: 22,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    title,
+                    style: TextStyle(
+                      color: color,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 18,
+                    ),
+                  ),
+                ),
+                if (fb.points > 0) PointsPill(fb.points, gold: true),
+              ],
+            ),
+            if (fb.explanation.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Text(
+                fb.explanation,
+                style: const TextStyle(
+                  color: Palette.muted,
+                  height: 1.45,
+                  fontSize: 15,
+                ),
+              ),
+            ],
+            const SizedBox(height: 14),
+            GradientButton(
+              label: action,
+              icon: fb.finished
+                  ? Icons.emoji_events_rounded
+                  : Icons.arrow_forward_rounded,
+              busy: _busy,
+              onPressed: _busy ? null : _continue,
+            ),
+          ],
+        ),
       ),
     );
   }
+
 }
 
 /// Carte de la question : grande, lisible, centrée.

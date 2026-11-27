@@ -114,6 +114,17 @@ class Api {
     return ((d['hidden'] as List).map((e) => (e as num).toInt()).toList(), (d['hints'] as num).toInt());
   }
 
+  //---AI hint ----
+// ---- AI Hint ----
+Future<String> aiHint(String gameId, int questionId) async {
+  final d = _map(await _send(
+    'POST',
+    '/games/$gameId/hint',
+    body: {'questionId': questionId},
+  ));
+
+  return d['hint'] as String;
+}
   Future<void> abandonGame(String gameId) => _send('DELETE', '/games/$gameId');
 
   // ---- historique, profil, classement ----

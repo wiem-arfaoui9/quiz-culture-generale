@@ -234,6 +234,25 @@ function fifty(userId, gameId) {
   g.hints -= 1;
   return { hidden: g.hidden, hints: g.hints };
 }
+  function getHintQuestion(userId, gameId, questionId) {
+    const g = getOwned(userId, gameId);
+
+    if (g.finished || g.phase !== 'question') {
+      throw conflict("Aucune question en cours.");
+    }
+
+    const cur = g.queue[g.index];
+
+    if (questionId !== cur.id) {
+      throw conflict("Cette question n'est pas la question en cours.");
+    }
+
+    // Send only the question text to the AI
+    return {
+      text: cur.text,
+      level: cur.level,
+    };
+  }
 
 function abandon(userId, gameId) {
   getOwned(userId, gameId);
@@ -302,4 +321,4 @@ async function finish(g, won) {
   return g.result;
 }
 
-module.exports = { start, current, answer, next, fifty, abandon, _games: games };
+module.exports = { start, current, answer, next, fifty, abandon, getHintQuestion, _games: games };
